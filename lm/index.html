@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>猜下一個字｜人工智慧概論 第 13 週</title>
+<style>
+:root{--bg:#F6F7F9;--card:#FFFFFF;--text:#1F2A37;--muted:#6B7684;--line:#E2E6EB;
+--amber:#D9821B;--amberL:#FAEEDC;--amberT:#8A5310;--cold:#45718C;--coldL:#E5EDF2;--bar:#C9D6DF}
+@media (prefers-color-scheme:dark){:root{--bg:#10161D;--card:#1A232D;--text:#E6EBF0;--muted:#97A3AF;--line:#2B3642;
+--amberL:#3A2A15;--amberT:#F2B565;--coldL:#1E2F3B;--bar:#34495A}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;line-height:1.55;-webkit-text-size-adjust:100%}
+.wrap{max-width:560px;margin:0 auto;padding:16px 16px 40px}
+header .k{font-size:12px;letter-spacing:.12em;color:var(--amber);font-weight:700}
+h1{font-size:22px;margin:4px 0 2px}
+.sub{color:var(--muted);font-size:14px;margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+h2{font-size:16px;margin:0 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:999px;padding:6px 12px;cursor:pointer}
+.chip.on{background:var(--cold);border-color:var(--cold);color:#fff}
+input[type=text]{font:inherit;font-size:16px;width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);margin-top:8px}
+.text{font-size:24px;letter-spacing:.04em;word-break:break-all;min-height:40px;margin:2px 0 6px}
+.text .ctx{background:var(--amberL);color:var(--amberT);border-bottom:3px solid var(--amber);border-radius:4px}
+.text .new{color:var(--cold);font-weight:700}
+.note{font-size:13px;color:var(--muted)}
+.note b{color:var(--amberT)}
+.bars{margin-top:10px}
+.bar{display:grid;grid-template-columns:34px 1fr 54px;align-items:center;gap:8px;margin:5px 0}
+.bar .ch{font-size:20px;text-align:center}
+.bar .track{height:22px;background:var(--bg);border-radius:6px;overflow:hidden}
+.bar .fill{display:block;height:100%;background:var(--bar);border-radius:6px}
+.bar.top .fill{background:var(--amber)}
+.bar .p{font-variant-numeric:tabular-nums;font-size:14px;text-align:right}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+button{font:inherit;font-size:15px;font-weight:700;border:0;border-radius:12px;padding:12px 8px;cursor:pointer;color:#fff;background:var(--amber)}
+button.sec{background:var(--cold)}
+button.ghost{background:transparent;color:var(--muted);border:1px solid var(--line);font-weight:500;font-size:14px;padding:9px}
+.row{margin:12px 0 2px}
+.row label{display:flex;justify-content:space-between;font-size:15px;font-weight:600}
+.row label output{color:var(--amber);font-variant-numeric:tabular-nums}
+.row small{display:block;color:var(--muted);font-size:12px}
+input[type=range]{width:100%;accent-color:var(--amber);height:28px}
+ol{padding-left:20px;margin:6px 0}
+ol li{margin-bottom:6px;font-size:14px}
+details summary{cursor:pointer;font-weight:700;font-size:15px;color:var(--cold)}
+.corpus{columns:2;column-gap:14px;font-size:14px;margin-top:8px}
+.corpus div{break-inside:avoid}
+footer{text-align:center;font-size:12px;color:var(--muted);margin-top:18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="k">人工智慧概論・第 13 週</div>
+  <h1>猜下一個字</h1>
+  <p class="sub">一個只讀過 22 句話的迷你語言模型。它不懂意思，只會照「看過的接法」猜下一個字。</p>
+</header>
+
+<div class="card">
+  <h2>1　給它一個開頭</h2>
+  <div class="chips" id="chips"></div>
+  <input type="text" id="own" placeholder="或自己輸入開頭，例如：海洋大學在" maxlength="20">
+</div>
+
+<div class="card">
+  <div class="text" id="text"></div>
+  <div class="note" id="note"></div>
+  <div class="bars" id="bars"></div>
+  <div class="btns">
+    <button id="bTop">選機率最高的字</button>
+    <button id="bSample" class="sec">照機率抽一個</button>
+  </div>
+  <div class="btns">
+    <button id="bAll" class="ghost">一路寫到句號（都選最高）</button>
+    <button id="bReset" class="ghost">回到開頭</button>
+  </div>
+</div>
+
+<div class="card">
+  <h2>2　兩個旋鈕</h2>
+  <div class="row"><label>往前看幾個字（上下文長度）<output id="oK"></output></label><input type="range" id="rK" min="1" max="6" step="1"><small>看得太短，它就分不出「清華」和「台灣」</small></div>
+  <div class="row"><label>溫度 <output id="oT"></output></label><input type="range" id="rT" min="0.1" max="2" step="0.1"><small>低溫：幾乎只挑最高的；高溫：冷門的字也常被抽到。只影響「抽一個」</small></div>
+</div>
+
+<div class="card">
+  <h2>今天要找的三件事（作業十・第一部分）</h2>
+  <ol>
+    <li>「清華大學在」：往前看幾個字，它才會答對？為什麼看太短會錯？</li>
+    <li>「東華大學在」：它從沒讀過東華大學，卻毫不猶豫回答了。它答了什麼？為什麼不說「不知道」？</li>
+    <li>「四加四等於」：它會說什麼？它有在算數學嗎？</li>
+  </ol>
+  <div class="hint note">每一項截一張圖，加兩句話說明。第二部分請用你自己的 ChatGPT／Gemini 讓它犯錯。</div>
+</div>
+
+<div class="card">
+  <details>
+    <summary>它讀過的全部課本（22 句）</summary>
+    <div class="corpus" id="corpus"></div>
+    <p class="note">真正的大型語言模型讀過的是數兆個 token，看的是前面幾十萬字而不是 6 個字，猜的方法也不是查表，而是第 11 週的 Transformer。但「猜下一個字」這件事，兩者完全一樣。</p>
+  </details>
+</div>
+<footer>國立臺灣海洋大學　人工智慧概論</footer>
+</div>
+
+<script>
+var CORPUS = ["今天天氣很熱。", "今天天氣很熱。", "今天天氣很好。", "今天天氣很冷。", "海洋大學在基隆。", "海洋大學在基隆。", "台灣大學在台北。", "台灣大學在台北。", "台灣大學在台北。", "師範大學在台北。", "清華大學在新竹。", "成功大學在台南。", "中山大學在高雄。", "中興大學在台中。", "企鵝住在南極。", "北極熊住在北極。", "駱駝住在沙漠。", "海豚住在海裡。", "一加一等於二。", "二加二等於四。", "三加三等於六。", "一加二等於三。"];
+var MAXK = 6;
+var NXT = {};
+CORPUS.forEach(function(s){
+  for (var i = 0; i < s.length; i++) for (var k = 0; k <= MAXK && i - k >= 0; k++){
+    var c = s.slice(i - k, i); if (!NXT[c]) NXT[c] = {order: [], n: {}};
+    var t = NXT[c]; if (!(s[i] in t.n)){ t.n[s[i]] = 0; t.order.push(s[i]); } t.n[s[i]]++;
+  }
+});
+function dist(text, k, T){
+  var ctx = k > 0 ? text.slice(-k) : "";
+  while (ctx && !NXT[ctx]) ctx = ctx.slice(1);
+  var t = NXT[ctx], w = t.order.map(function(ch){ return [ch, Math.pow(t.n[ch], 1 / T)]; });
+  var Z = w.reduce(function(a, b){ return a + b[1]; }, 0);
+  var d = w.map(function(x){ return [x[0], x[1] / Z]; });
+  d.sort(function(a, b){ return b[1] - a[1]; });
+  return {ctx: ctx, d: d};
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+var PRESETS = ["今天天氣很","清華大學在","東華大學在","企鵝住在","四加四等於"];
+var start = PRESETS[1], text = start, K = 2, T = 1, rnd = mulberry32(13);
+var $ = function(id){ return document.getElementById(id); };
+
+function render(){
+  var r = dist(text, K, 1), n = text.length - start.length;
+  var cl = r.ctx.length, h = "";
+  for (var i = 0; i < text.length; i++){
+    var ch = text[i], inCtx = i >= text.length - cl, isNew = i >= start.length;
+    h += '<span class="' + (inCtx ? "ctx " : "") + (isNew ? "new" : "") + '">' + ch + '</span>';
+  }
+  $("text").innerHTML = h;
+  var ended = text.slice(-1) === "。";
+  var want = Math.min(K, text.length);
+  var msg = "";
+  if (ended) msg = "寫完了。按「回到開頭」再試一次，或換一個開頭。";
+  else if (cl === 0) msg = "它往前看的字全都沒讀過，只好亂猜一個最常見的字。";
+  else if (cl < want) msg = "你讓它看 " + want + " 個字，但它沒讀過「" + text.slice(-want) + "」這個組合，只好縮短成 <b>「" + r.ctx + "」</b> 來猜。";
+  else msg = "它用前面 <b>「" + r.ctx + "」</b> 這 " + cl + " 個字來猜下一個字：";
+  $("note").innerHTML = msg;
+  var rr = dist(text, K, T), b = "";
+  if (!ended) rr.d.slice(0, 8).forEach(function(x, j){
+    b += '<div class="bar' + (j === 0 ? " top" : "") + '"><span class="ch">' + (x[0] === "。" ? "。" : x[0]) + '</span><span class="track"><span class="fill" style="width:' + (x[1] * 100).toFixed(1) + '%"></span></span><span class="p">' + (x[1] * 100).toFixed(1) + '%</span></div>';
+  });
+  $("bars").innerHTML = b;
+  ["bTop","bSample","bAll"].forEach(function(id){ $(id).disabled = ended; });
+  $("oK").textContent = K + " 個字"; $("oT").textContent = T.toFixed(1);
+  document.querySelectorAll(".chip").forEach(function(c){ c.className = "chip" + (c.textContent === start ? " on" : ""); });
+}
+function step(sample){
+  if (text.slice(-1) === "。") return;
+  var r = dist(text, K, sample ? T : 1), ch = r.d[0][0];
+  if (sample){ var u = rnd(), acc = 0; for (var i = 0; i < r.d.length; i++){ acc += r.d[i][1]; if (u < acc){ ch = r.d[i][0]; break; } } }
+  text += ch; render();
+}
+PRESETS.forEach(function(p){ var c = document.createElement("button"); c.className = "chip"; c.textContent = p; c.onclick = function(){ start = p; text = p; $("own").value = ""; rnd = mulberry32(13); render(); }; $("chips").appendChild(c); });
+$("own").addEventListener("input", function(){ var v = this.value.replace(/\s/g, ""); if (!v) return; start = v; text = v; rnd = mulberry32(13); render(); });
+$("bTop").onclick = function(){ step(false); };
+$("bSample").onclick = function(){ step(true); };
+$("bAll").onclick = function(){ for (var i = 0; i < 30 && text.slice(-1) !== "。"; i++) step(false); };
+$("bReset").onclick = function(){ text = start; rnd = mulberry32(13); render(); };
+$("rK").value = K; $("rT").value = T;
+$("rK").oninput = function(){ K = +this.value; render(); };
+$("rT").oninput = function(){ T = +this.value; render(); };
+$("corpus").innerHTML = CORPUS.map(function(s){ return "<div>" + s + "</div>"; }).join("");
+render();
+</script>
+</body>
+</html>
